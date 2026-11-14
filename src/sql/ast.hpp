@@ -1,39 +1,46 @@
 #ifndef SQL_AST_HPP
-#define
+#define SQL_AST_HPP
+
+#include "common.hpp"
 
 #include <string>
 #include <variant>
 #include <vector>
 
+struct Literal {
+  Token type = Token::UNKNOWN;
+  std::string value;
+};
+
 struct Condition {
   std::string key;
-  std::string value;
-}
-
-struct InsertStatment {
-  std::string table_name;
-  std::vector<std::string> columns;
-  std::vector<std::string> value;
+  Literal value;
 };
 
-struct UpdateStatment {
+struct InsertStatement {
   std::string table_name;
   std::vector<std::string> columns;
-  std::vector<std::string> value;
+  std::vector<Literal> values;
+};
+
+struct UpdateStatement {
+  std::string table_name;
+  std::vector<std::string> columns;
+  std::vector<Literal> values;
   Condition condition;
 };
 
-struct DeleteStatment {
+struct DeleteStatement {
   std::string table_name;
   Condition condition;
 };
 
-struct SelectStatment {
+struct SelectStatement {
   std::string table_name;
   std::vector<std::string> columns;
   Condition condition;
 };
 
-using Statement = std::variant<InsertStatment, UpdateStatment, DeleteStatment, SelectStatment>;
+using Statement = std::variant<InsertStatement, UpdateStatement, DeleteStatement, SelectStatement>;
 
 #endif

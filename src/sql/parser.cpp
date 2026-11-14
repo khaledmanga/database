@@ -1,6 +1,8 @@
 #include "parser.hpp"
 
-Statement parseIntoInsertStatement(const std::vector<Token> &tokens) {
+#include <stdexcept>
+
+Statement parseIntoInsertStatement(const std::vector<SqlToken> &tokens) {
   InsertStatement statement;
 
   size_t offset = 2;
@@ -19,7 +21,7 @@ Statement parseIntoInsertStatement(const std::vector<Token> &tokens) {
   offset += 2;
 
   while (offset < tokens.size() && tokens[offset].token != Token::RIGHT_PAREN) {
-    statement.value.push_back(tokens[offset].value);
+    statement.values.push_back({tokens[offset].token, tokens[offset].value});
     ++offset;
 
     if (offset < tokens.size() && tokens[offset].token == Token::COMMA) {
@@ -30,12 +32,12 @@ Statement parseIntoInsertStatement(const std::vector<Token> &tokens) {
   return statement;
 }
 
-Statement parseIntoSelectStatement(const std::vector<Token> &tokens) {
+Statement parseIntoSelectStatement(const std::vector<SqlToken> &tokens) {
   SelectStatement statement;
 
   size_t offset = 1;
 
-  if (tokens[offset].token == Token::ASTERISK) {
+  if (tokens[offset].token == Token::STAR) {
     statement.columns.push_back("*");
     ++offset;
   } else {
@@ -59,13 +61,13 @@ Statement parseIntoSelectStatement(const std::vector<Token> &tokens) {
     statement.condition.key = tokens[offset].value;
     offset += 2;
 
-    statement.condition.value = tokens[offset].value;
+    statement.condition.value = {tokens[offset].token, tokens[offset].value};
   }
 
   return statement;
 }
 
-Statement parseIntoUpdateStatement(const std::vector<Token> &tokens) {
+Statement parseIntoUpdateStatement(const std::vector<SqlToken> &tokens) {
   UpdateStatement statement;
 
   size_t offset = 1;
@@ -77,7 +79,7 @@ Statement parseIntoUpdateStatement(const std::vector<Token> &tokens) {
     statement.columns.push_back(tokens[offset].value);
     offset += 2;
 
-    statement.value.push_back(tokens[offset].value);
+    statement.values.push_back({tokens[offset].token, tokens[offset].value});
     ++offset;
 
     if (tokens[offset].token == Token::COMMA) {
@@ -91,13 +93,13 @@ Statement parseIntoUpdateStatement(const std::vector<Token> &tokens) {
     statement.condition.key = tokens[offset].value;
     offset += 2;
 
-    statement.condition.value = tokens[offset].value;
+    statement.condition.value = {tokens[offset].token, tokens[offset].value};
   }
 
   return statement;
 }
 
-Statement parseIntoDeleteStatement(const std::vector<Token> &tokens) {
+Statement parseIntoDeleteStatement(const std::vector<SqlToken> &tokens) {
   DeleteStatement statement;
 
   size_t offset = 2;
@@ -111,13 +113,13 @@ Statement parseIntoDeleteStatement(const std::vector<Token> &tokens) {
     statement.condition.key = tokens[offset].value;
     offset += 2;
 
-    statement.condition.value = tokens[offset].value;
+    statement.condition.value = {tokens[offset].token, tokens[offset].value};
   }
 
   return statement;
 }
 
-Statement parseIntoStatement(const std::vector<Token> &tokens) {
+Statement parseIntoStatement(const std::vector<SqlToken> &tokens) {
   switch (tokens[0].token) {
   case Token::INSERT:
     return parseIntoInsertStatement(tokens);
@@ -131,4 +133,6 @@ Statement parseIntoStatement(const std::vector<Token> &tokens) {
   case Token::DELETE:
     return parseIntoDeleteStatement(tokens);
   }
+
+  throw std::invalid_argument("Unsupported SQL statement");
 }

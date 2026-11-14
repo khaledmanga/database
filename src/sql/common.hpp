@@ -90,7 +90,7 @@ enum class Token : u16 {
   REFERENCES,
   UNIQUE,
   NOT,
-  NULL,
+  NULL_KEYWORD,
   DEFAULT,
   CHECK,
   AUTO_INCREMENT,
@@ -145,7 +145,7 @@ enum class Token : u16 {
   STAR, // * (SELECT *)
 };
 
-struct Token {
-  std::string value;
+struct SqlToken {
   Token token;
+  std::string value;
 };

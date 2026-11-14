@@ -12,8 +12,8 @@
  * DELETE FROM table_name WHERE condition;
  */
 
-std::vector<Token> parseInsertSQL(const std::string &raw_sql) {
-  std::vector<Token> result;
+std::vector<SqlToken> parseInsertSQL(const std::string &raw_sql) {
+  std::vector<SqlToken> result;
 
   size_t offset = 0;
 
@@ -84,8 +84,8 @@ std::vector<Token> parseInsertSQL(const std::string &raw_sql) {
   return result;
 }
 
-std::vector<Token> parseUpdateSQL(const std::string &raw_sql) {
-  std::vector<Token> result;
+std::vector<SqlToken> parseUpdateSQL(const std::string &raw_sql) {
+  std::vector<SqlToken> result;
 
   size_t offset = 0;
 
@@ -152,8 +152,8 @@ std::vector<Token> parseUpdateSQL(const std::string &raw_sql) {
   return result;
 }
 
-std::vector<Token> parseDeleteSQL(const std::string &raw_sql) {
-  std::vector<Token> result;
+std::vector<SqlToken> parseDeleteSQL(const std::string &raw_sql) {
+  std::vector<SqlToken> result;
 
   size_t offset = 0;
 
@@ -194,8 +194,8 @@ std::vector<Token> parseDeleteSQL(const std::string &raw_sql) {
   return result;
 }
 
-std::vector<Token> parseSelectSQL(const std::string &raw_sql) {
-  std::vector<Token> result;
+std::vector<SqlToken> parseSelectSQL(const std::string &raw_sql) {
+  std::vector<SqlToken> result;
 
   size_t offset = 0;
 
@@ -206,7 +206,7 @@ std::vector<Token> parseSelectSQL(const std::string &raw_sql) {
     }
 
     if (raw_sql[offset] == '*') {
-      result.push_back({Token::ASTERISK, "*"});
+      result.push_back({Token::STAR, "*"});
       offset++;
 
     } else if (raw_sql.compare(offset, 6, "SELECT") == 0) {
@@ -233,7 +233,7 @@ std::vector<Token> parseSelectSQL(const std::string &raw_sql) {
   return result;
 }
 
-std::vector<Token> parser(const std::string &raw_sql) {
+std::vector<SqlToken> parser(const std::string &raw_sql) {
   if (raw_sql.compare(0, 6, "INSERT") == 0)
     return parseInsertSQL(raw_sql);
 
