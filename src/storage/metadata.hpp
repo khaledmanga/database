@@ -5,8 +5,9 @@
 #include "sql/catalog.hpp"
 
 struct Metadata {
-  u8 root_page_id;
-  u8 next_page_id;
+  u8 root_page_id = 0;
+  u8 next_page_id = 0;
+  u8 catalog_page_id = 0;
   Catalog catalog;
 };
 

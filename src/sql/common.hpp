@@ -52,6 +52,8 @@ enum class Token : u16 {
   TABLE,
   DATABASE,
   INDEX,
+  SHOW,
+  DESCRIBE,
 
   // =====================================
   // DML - Data Manipulation Language

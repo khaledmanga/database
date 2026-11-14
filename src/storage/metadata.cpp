@@ -7,6 +7,7 @@ Page convertMetadataToPage(const Metadata &metadata) {
 
   page[offset++] = metadata.root_page_id;
   page[offset++] = metadata.next_page_id;
+  page[offset++] = metadata.catalog_page_id;
 
   return page;
 }
@@ -18,6 +19,7 @@ Metadata convertPageToMetadata(const Page &page) {
 
   metadata.root_page_id = page[offset++];
   metadata.next_page_id = page[offset++];
+  metadata.catalog_page_id = page[offset++];
 
   return metadata;
 }

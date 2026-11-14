@@ -119,8 +119,78 @@ Statement parseIntoDeleteStatement(const std::vector<SqlToken> &tokens) {
   return statement;
 }
 
+Statement parseIntoCreateTableStatement(const std::vector<SqlToken> &tokens) {
+  CreateTableStatement statement;
+
+  size_t offset = 2;
+  statement.table_name = tokens[offset].value;
+  offset += 1;
+
+  if (offset < tokens.size() && tokens[offset].token == Token::LEFT_PAREN) {
+    ++offset;
+  }
+
+  while (offset < tokens.size() && tokens[offset].token != Token::RIGHT_PAREN) {
+    ColumnSchema column;
+    column.name = tokens[offset].value;
+    ++offset;
+
+    while (offset < tokens.size() && tokens[offset].token != Token::COMMA &&
+           tokens[offset].token != Token::RIGHT_PAREN) {
+      switch (tokens[offset].token) {
+      case Token::TYPE_INT:
+        column.type = 0;
+        break;
+      case Token::TYPE_BIGINT:
+        column.type = 0;
+        break;
+      case Token::TYPE_FLOAT:
+      case Token::TYPE_DOUBLE:
+      case Token::TYPE_VARCHAR:
+      case Token::TYPE_TEXT:
+      case Token::TYPE_BLOB:
+        column.type = std::string{};
+        break;
+      case Token::TYPE_BOOLEAN:
+        column.type = false;
+        break;
+      default:
+        break;
+      }
+
+      ++offset;
+    }
+
+    statement.columns.push_back(column);
+
+    if (offset < tokens.size() && tokens[offset].token == Token::COMMA) {
+      ++offset;
+    }
+  }
+
+  return statement;
+}
+
+Statement parseIntoShowTablesStatement(const std::vector<SqlToken> &) {
+  return ShowTablesStatement{};
+}
+
+Statement parseIntoDescribeTableStatement(const std::vector<SqlToken> &tokens) {
+  DescribeTableStatement statement;
+  if (tokens.size() > 2 && tokens[2].token == Token::IDENTIFIER) {
+    statement.table_name = tokens[2].value;
+  }
+  return statement;
+}
+
 Statement parseIntoStatement(const std::vector<SqlToken> &tokens) {
   switch (tokens[0].token) {
+  case Token::SHOW:
+    return parseIntoShowTablesStatement(tokens);
+
+  case Token::DESCRIBE:
+    return parseIntoDescribeTableStatement(tokens);
+
   case Token::INSERT:
     return parseIntoInsertStatement(tokens);
 
@@ -132,6 +202,9 @@ Statement parseIntoStatement(const std::vector<SqlToken> &tokens) {
 
   case Token::DELETE:
     return parseIntoDeleteStatement(tokens);
+
+  case Token::CREATE:
+    return parseIntoCreateTableStatement(tokens);
   }
 
   throw std::invalid_argument("Unsupported SQL statement");

@@ -79,10 +79,35 @@ void validateSelectedColumns(const TableSchema &table, const std::vector<std::st
 SemanticResult validateStatement(const Statement &statement, const Catalog &catalog) {
   SemanticResult result;
 
+  if (std::holds_alternative<DescribeTableStatement>(statement)) {
+    const DescribeTableStatement &current = std::get<DescribeTableStatement>(statement);
+    if (findTable(catalog, current.table_name) == nullptr) {
+      result.errors.push_back("Table '" + current.table_name + "' does not exist.");
+    }
+  }
+
+  /*
+   * CREATE TABLE
+   */
+  else if (std::holds_alternative<CreateTableStatement>(statement)) {
+    const CreateTableStatement &current = std::get<CreateTableStatement>(statement);
+
+    if (findTable(catalog, current.table_name) != nullptr) {
+      result.errors.push_back("Table '" + current.table_name + "' already exists.");
+      return result;
+    }
+
+    for (const ColumnSchema &column : current.columns) {
+      if (column.name.empty()) {
+        result.errors.push_back("CREATE TABLE column name cannot be empty.");
+      }
+    }
+  }
+
   /*
    * INSERT
    */
-  if (std::holds_alternative<InsertStatement>(statement)) {
+  else if (std::holds_alternative<InsertStatement>(statement)) {
     const InsertStatement &current = std::get<InsertStatement>(statement);
 
     const TableSchema *table = findTable(catalog, current.table_name);

@@ -21,6 +21,8 @@ struct QueryResult {
   u64 affected_rows = 0;
 };
 
+QueryResult executeCreateTable(const CreateTableStatement &statement, Catalog &catalog);
+
 QueryResult executeInsert(const InsertStatement &statement, Catalog &catalog);
 
 QueryResult executeSelect(const SelectStatement &statement, const Catalog &catalog);
@@ -29,6 +31,14 @@ QueryResult executeUpdate(const UpdateStatement &statement, const Catalog &catal
 
 QueryResult executeDelete(const DeleteStatement &statement, Catalog &catalog);
 
+QueryResult executeShowTables(const Catalog &catalog);
+
+QueryResult executeDescribeTable(const DescribeTableStatement &statement, const Catalog &catalog);
+
 QueryResult executeStatement(const Statement &statement, Catalog &catalog);
+
+void printShowTablesResult(const QueryResult &result);
+
+void printDescribeTableResult(const QueryResult &result);
 
 #endif

@@ -1,8 +1,34 @@
 #include "executor.hpp"
 
+#include "bplustree/bplustree.hpp"
+#include "storage/page.hpp"
 #include "tree/operation.hpp"
 
 #include <algorithm>
+#include <iostream>
+
+QueryResult executeCreateTable(const CreateTableStatement &statement, Catalog &catalog) {
+  for (const TableSchema &table : catalog.tables) {
+    if (table.table_name == statement.table_name) {
+      return {};
+    }
+  }
+
+  TableSchema table;
+  table.table_name = statement.table_name;
+  table.columns = statement.columns;
+  table.root_page_id = allocatePage();
+
+  BPlusTree root{};
+  root.type = static_cast<u16>(BNodeType::LEAF);
+  writePage(table.root_page_id, convertBPlusTreeToPage(root));
+
+  catalog.tables.push_back(table);
+
+  QueryResult result;
+  result.affected_rows = 1;
+  return result;
+}
 
 QueryResult executeInsert(const InsertStatement &statement, Catalog &catalog) {
   TableSchema *t = nullptr;
@@ -220,7 +246,85 @@ QueryResult executeDelete(const DeleteStatement &statement, Catalog &catalog) {
   return {};
 }
 
+QueryResult executeShowTables(const Catalog &catalog) {
+  QueryResult result;
+  result.columns.push_back("Table");
+
+  for (const TableSchema &table : catalog.tables) {
+    Record record;
+    record.values.push_back(table.table_name);
+    result.records.push_back(record);
+  }
+
+  return result;
+}
+
+QueryResult executeDescribeTable(const DescribeTableStatement &statement, const Catalog &catalog) {
+  QueryResult result;
+  result.columns = {"Column", "Type"};
+
+  for (const TableSchema &table : catalog.tables) {
+    if (table.table_name != statement.table_name) {
+      continue;
+    }
+
+    for (const ColumnSchema &column : table.columns) {
+      std::string type;
+      if (std::holds_alternative<int>(column.type)) {
+        type = "INT";
+      } else if (std::holds_alternative<bool>(column.type)) {
+        type = "BOOLEAN";
+      } else {
+        type = "TEXT";
+      }
+
+      Record record;
+      record.values.push_back(column.name);
+      record.values.push_back(type);
+      result.records.push_back(record);
+    }
+    return result;
+  }
+
+  return {};
+}
+
+void printShowTablesResult(const QueryResult &result) {
+  std::cout << "Table\n";
+  for (const Record &record : result.records) {
+    if (!record.values.empty()) {
+      std::visit([](const auto &value) { std::cout << value; }, record.values[0]);
+      std::cout << '\n';
+    }
+  }
+}
+
+void printDescribeTableResult(const QueryResult &result) {
+  std::cout << "Column\tType\n";
+  for (const Record &record : result.records) {
+    for (size_t i = 0; i < record.values.size(); ++i) {
+      if (i > 0) {
+        std::cout << '\t';
+      }
+      std::visit([](const auto &value) { std::cout << value; }, record.values[i]);
+    }
+    std::cout << '\n';
+  }
+}
+
 QueryResult executeStatement(const Statement &statement, Catalog &catalog) {
+  if (std::holds_alternative<ShowTablesStatement>(statement)) {
+    return executeShowTables(catalog);
+  }
+
+  if (const auto *describe = std::get_if<DescribeTableStatement>(&statement)) {
+    return executeDescribeTable(*describe, catalog);
+  }
+
+  if (const auto *create = std::get_if<CreateTableStatement>(&statement)) {
+    return executeCreateTable(*create, catalog);
+  }
+
   if (const auto *insert = std::get_if<InsertStatement>(&statement)) {
     return executeInsert(*insert, catalog);
   }

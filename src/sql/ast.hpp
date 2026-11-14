@@ -1,6 +1,7 @@
 #ifndef SQL_AST_HPP
 #define SQL_AST_HPP
 
+#include "catalog.hpp"
 #include "common.hpp"
 
 #include <string>
@@ -41,6 +42,19 @@ struct SelectStatement {
   Condition condition;
 };
 
-using Statement = std::variant<InsertStatement, UpdateStatement, DeleteStatement, SelectStatement>;
+struct CreateTableStatement {
+  std::string table_name;
+  std::vector<ColumnSchema> columns;
+};
+
+struct ShowTablesStatement {};
+
+struct DescribeTableStatement {
+  std::string table_name;
+};
+
+using Statement =
+    std::variant<InsertStatement, UpdateStatement, DeleteStatement, SelectStatement,
+                 CreateTableStatement, ShowTablesStatement, DescribeTableStatement>;
 
 #endif
