@@ -1,11 +1,11 @@
 #include "executor.hpp"
 
 #include "bplustree/bplustree.hpp"
+#include "storage/metadata.hpp"
 #include "storage/page.hpp"
 #include "tree/operation.hpp"
 
 #include <algorithm>
-#include <iostream>
 
 QueryResult executeCreateTable(const CreateTableStatement &statement, Catalog &catalog) {
   for (const TableSchema &table : catalog.tables) {
@@ -24,6 +24,8 @@ QueryResult executeCreateTable(const CreateTableStatement &statement, Catalog &c
   writePage(table.root_page_id, convertBPlusTreeToPage(root));
 
   catalog.tables.push_back(table);
+  Metadata metadata = convertPageToMetadata(readPage(0));
+  writePage(metadata.catalog_page_id, convertCatalogToPage(catalog));
 
   QueryResult result;
   result.affected_rows = 1;
@@ -97,58 +99,61 @@ QueryResult executeSelect(const SelectStatement &statement, const Catalog &catal
     return {};
   }
 
-  std::vector<u8> key(statement.condition.value.value.begin(),
-                      statement.condition.value.value.end());
-
-  std::optional<KV> kv = search(t->root_page_id, key);
-
-  if (!kv.has_value()) {
-    return {};
-  }
-
-  std::string value(kv->value.begin(), kv->value.end());
-
-  std::vector<std::string> values;
-  size_t start = 0;
-
-  while (start <= value.size()) {
-    size_t end = value.find(',', start);
-
-    if (end == std::string::npos) {
-      end = value.size();
+  std::vector<KV> rows;
+  if (statement.condition.key.empty()) {
+    rows = scan(t->root_page_id);
+  } else {
+    std::vector<u8> key(statement.condition.value.value.begin(),
+                        statement.condition.value.value.end());
+    std::optional<KV> kv = search(t->root_page_id, key);
+    if (kv.has_value()) {
+      rows.push_back(*kv);
     }
-
-    values.push_back(value.substr(start, end - start));
-
-    if (end == value.size()) {
-      break;
-    }
-
-    start = end + 1;
   }
 
   QueryResult result;
+  std::vector<size_t> selected_columns;
 
   for (size_t i = 0; i < t->columns.size(); i++) {
-    if (statement.columns.empty() || std::find(statement.columns.begin(), statement.columns.end(),
-                                               t->columns[i].name) != statement.columns.end()) {
-
+    if (statement.columns.empty() ||
+        std::find(statement.columns.begin(), statement.columns.end(), "*") !=
+            statement.columns.end() ||
+        std::find(statement.columns.begin(), statement.columns.end(), t->columns[i].name) !=
+            statement.columns.end()) {
       result.columns.push_back(t->columns[i].name);
-
-      Value v = values[i];
-
-      if (std::holds_alternative<int>(t->columns[i].type)) {
-        v = std::stoi(values[i]);
-      } else if (std::holds_alternative<bool>(t->columns[i].type)) {
-        v = values[i] == "true";
-      }
-
-      if (result.records.empty()) {
-        result.records.push_back({});
-      }
-
-      result.records[0].values.push_back(v);
+      selected_columns.push_back(i);
     }
+  }
+
+  for (const KV &row : rows) {
+    std::string value(row.value.begin(), row.value.end());
+    std::vector<std::string> values;
+    size_t start = 0;
+
+    while (start <= value.size()) {
+      size_t end = value.find(',', start);
+      if (end == std::string::npos) {
+        end = value.size();
+      }
+
+      values.push_back(value.substr(start, end - start));
+      if (end == value.size()) {
+        break;
+      }
+      start = end + 1;
+    }
+
+    Record record;
+    for (size_t i : selected_columns) {
+      Value field = values[i];
+      if (std::holds_alternative<int>(t->columns[i].type)) {
+        field = std::stoi(values[i]);
+      } else if (std::holds_alternative<bool>(t->columns[i].type)) {
+        field = values[i] == "true";
+      }
+      record.values.push_back(field);
+    }
+    result.records.push_back(record);
   }
 
   return result;
@@ -242,8 +247,14 @@ QueryResult executeDelete(const DeleteStatement &statement, Catalog &catalog) {
     return {};
   }
 
-  // Chưa thể implement xóa thật vì B+ Tree chưa có remove().
-  return {};
+  std::vector<u8> key(statement.condition.value.value.begin(),
+                      statement.condition.value.value.end());
+
+  QueryResult result;
+  if (remove(t->root_page_id, key)) {
+    result.affected_rows = 1;
+  }
+  return result;
 }
 
 QueryResult executeShowTables(const Catalog &catalog) {
@@ -287,29 +298,6 @@ QueryResult executeDescribeTable(const DescribeTableStatement &statement, const 
   }
 
   return {};
-}
-
-void printShowTablesResult(const QueryResult &result) {
-  std::cout << "Table\n";
-  for (const Record &record : result.records) {
-    if (!record.values.empty()) {
-      std::visit([](const auto &value) { std::cout << value; }, record.values[0]);
-      std::cout << '\n';
-    }
-  }
-}
-
-void printDescribeTableResult(const QueryResult &result) {
-  std::cout << "Column\tType\n";
-  for (const Record &record : result.records) {
-    for (size_t i = 0; i < record.values.size(); ++i) {
-      if (i > 0) {
-        std::cout << '\t';
-      }
-      std::visit([](const auto &value) { std::cout << value; }, record.values[i]);
-    }
-    std::cout << '\n';
-  }
 }
 
 QueryResult executeStatement(const Statement &statement, Catalog &catalog) {

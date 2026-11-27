@@ -53,8 +53,7 @@ struct DescribeTableStatement {
   std::string table_name;
 };
 
-using Statement =
-    std::variant<InsertStatement, UpdateStatement, DeleteStatement, SelectStatement,
-                 CreateTableStatement, ShowTablesStatement, DescribeTableStatement>;
+using Statement = std::variant<InsertStatement, UpdateStatement, DeleteStatement, SelectStatement,
+                               CreateTableStatement, ShowTablesStatement, DescribeTableStatement>;
 
 #endif

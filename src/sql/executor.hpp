@@ -37,8 +37,4 @@ QueryResult executeDescribeTable(const DescribeTableStatement &statement, const 
 
 QueryResult executeStatement(const Statement &statement, Catalog &catalog);
 
-void printShowTablesResult(const QueryResult &result);
-
-void printDescribeTableResult(const QueryResult &result);
-
 #endif

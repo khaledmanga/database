@@ -1,416 +1,112 @@
 #include "lexer.hpp"
 
-/**
- * INSERT INTO table_name (column1, column2, ...) VALUES (value1, value2, ...);
- *
- * SELECT * FROM table_name;
- *
- * SELECT column1, column2, ... FROM table_name;
- *
- * UPDATE table_name SET column1 = value1, column2 = value2 WHERE condition;
- *
- * DELETE FROM table_name WHERE condition;
- *
- * SHOW TABLE;
- *
- * DESCRIBE TABLE table_name;
- */
+namespace {
 
-std::vector<SqlToken> parseInsertSQL(const std::string &raw_sql) {
-  std::vector<SqlToken> result;
-
-  size_t offset = 0;
-
-  while (offset < raw_sql.size()) {
-    if (std::isspace(static_cast<unsigned char>(raw_sql[offset]))) {
-      ++offset;
-      continue;
-    }
-
-    if (!result.empty() && result.back().token == Token::INTO) {
-
-      result.push_back({Token::IDENTIFIER, std::string(1, raw_sql[offset++])});
-
-    } else if (result.size() >= 2 && result[result.size() - 2].token == Token::IDENTIFIER) {
-
-      result.push_back({Token::IDENTIFIER, std::string(1, raw_sql[offset++])});
-
-    } else if (!result.empty() && result.back().token == Token::VALUES) {
-
-      if (std::isdigit(static_cast<unsigned char>(raw_sql[offset]))) {
-        result.push_back({Token::INTEGER_LITERAL, std::string(1, raw_sql[offset++])});
-      } else if (raw_sql.compare(offset, 4, "true") == 0 ||
-                 raw_sql.compare(offset, 5, "false") == 0) {
-
-        size_t length = raw_sql.compare(offset, 4, "true") == 0 ? 4 : 5;
-
-        result.push_back({Token::BOOLEAN_LITERAL, raw_sql.substr(offset, length)});
-
-        offset += length;
-
-      } else {
-        result.push_back({Token::STRING_LITERAL, std::string(1, raw_sql[offset++])});
-      }
-
-    } else if (raw_sql.compare(offset, 6, "INSERT") == 0) {
-      result.push_back({Token::INSERT, "INSERT"});
-      offset += 6;
-
-    } else if (raw_sql.compare(offset, 4, "INTO") == 0) {
-      result.push_back({Token::INTO, "INTO"});
-      offset += 4;
-
-    } else if (raw_sql.compare(offset, 6, "VALUES") == 0) {
-      result.push_back({Token::VALUES, "VALUES"});
-      offset += 6;
-
-    } else if (raw_sql[offset] == '(') {
-      result.push_back({Token::LEFT_PAREN, "("});
-      offset++;
-
-    } else if (raw_sql[offset] == ')') {
-      result.push_back({Token::RIGHT_PAREN, ")"});
-      offset++;
-
-    } else if (raw_sql[offset] == ',') {
-      result.push_back({Token::COMMA, ","});
-      offset++;
-
-    } else if (raw_sql[offset] == ';') {
-      result.push_back({Token::SEMICOLON, ";"});
-      offset++;
-
-    } else {
-      ++offset;
-    }
+Token keyword_token(const std::string &word) {
+  std::string upper = word;
+  for (char &character : upper) {
+    character = static_cast<char>(std::toupper(static_cast<unsigned char>(character)));
   }
 
-  return result;
+  if (upper == "CREATE") return Token::CREATE;
+  if (upper == "TABLE" || upper == "TABLES") return Token::TABLE;
+  if (upper == "SHOW") return Token::SHOW;
+  if (upper == "DESCRIBE") return Token::DESCRIBE;
+  if (upper == "INSERT") return Token::INSERT;
+  if (upper == "INTO") return Token::INTO;
+  if (upper == "VALUES") return Token::VALUES;
+  if (upper == "SELECT") return Token::SELECT;
+  if (upper == "UPDATE") return Token::UPDATE;
+  if (upper == "SET") return Token::SET;
+  if (upper == "DELETE") return Token::DELETE;
+  if (upper == "FROM") return Token::FROM;
+  if (upper == "WHERE") return Token::WHERE;
+  if (upper == "INT") return Token::TYPE_INT;
+  if (upper == "BIGINT") return Token::TYPE_BIGINT;
+  if (upper == "FLOAT") return Token::TYPE_FLOAT;
+  if (upper == "DOUBLE") return Token::TYPE_DOUBLE;
+  if (upper == "VARCHAR") return Token::TYPE_VARCHAR;
+  if (upper == "TEXT") return Token::TYPE_TEXT;
+  if (upper == "BOOLEAN") return Token::TYPE_BOOLEAN;
+  if (upper == "BLOB") return Token::TYPE_BLOB;
+  if (upper == "TRUE" || upper == "FALSE") return Token::BOOLEAN_LITERAL;
+  if (upper == "NULL") return Token::NULL_KEYWORD;
+  return Token::IDENTIFIER;
 }
 
-std::vector<SqlToken> parseUpdateSQL(const std::string &raw_sql) {
-  std::vector<SqlToken> result;
+std::vector<SqlToken> tokenize(const std::string &sql) {
+  std::vector<SqlToken> tokens;
 
-  size_t offset = 0;
-
-  while (offset < raw_sql.size()) {
-    if (std::isspace(static_cast<unsigned char>(raw_sql[offset]))) {
+  for (size_t offset = 0; offset < sql.size();) {
+    const unsigned char character = static_cast<unsigned char>(sql[offset]);
+    if (std::isspace(character)) {
       ++offset;
       continue;
     }
 
-    if (raw_sql.compare(offset, 6, "UPDATE") == 0) {
-      result.push_back({Token::UPDATE, "UPDATE"});
-      offset += 6;
-
-    } else if (raw_sql.compare(offset, 3, "SET") == 0) {
-      result.push_back({Token::SET, "SET"});
-      offset += 3;
-
-    } else if (raw_sql.compare(offset, 5, "WHERE") == 0) {
-      result.push_back({Token::WHERE, "WHERE"});
-      offset += 5;
-
-    } else if (raw_sql[offset] == '=') {
-      result.push_back({Token::EQUAL, "="});
-      offset++;
-
-    } else if (raw_sql[offset] == ',') {
-      result.push_back({Token::COMMA, ","});
-      offset++;
-
-    } else if (raw_sql[offset] == ';') {
-      result.push_back({Token::SEMICOLON, ";"});
-      offset++;
-
-    } else if (std::isdigit(static_cast<unsigned char>(raw_sql[offset]))) {
-      result.push_back({Token::INTEGER_LITERAL, std::string(1, raw_sql[offset++])});
-
-    } else if (raw_sql.compare(offset, 4, "true") == 0 ||
-               raw_sql.compare(offset, 5, "false") == 0) {
-
-      size_t length = raw_sql.compare(offset, 4, "true") == 0 ? 4 : 5;
-
-      result.push_back({Token::BOOLEAN_LITERAL, raw_sql.substr(offset, length)});
-
-      offset += length;
-
-    } else if (raw_sql[offset] == '\'') {
-      size_t start = ++offset;
-
-      while (offset < raw_sql.size() && raw_sql[offset] != '\'') {
-        offset++;
-      }
-
-      result.push_back({Token::STRING_LITERAL, raw_sql.substr(start, offset - start)});
-
-      if (offset < raw_sql.size()) {
-        offset++;
-      }
-
-    } else {
-      result.push_back({Token::IDENTIFIER, std::string(1, raw_sql[offset++])});
-    }
-  }
-
-  return result;
-}
-
-std::vector<SqlToken> parseDeleteSQL(const std::string &raw_sql) {
-  std::vector<SqlToken> result;
-
-  size_t offset = 0;
-
-  while (offset < raw_sql.size()) {
-    if (std::isspace(static_cast<unsigned char>(raw_sql[offset]))) {
-      ++offset;
-      continue;
-    }
-
-    if (raw_sql.compare(offset, 6, "DELETE") == 0) {
-      result.push_back({Token::DELETE, "DELETE"});
-      offset += 6;
-
-    } else if (raw_sql.compare(offset, 4, "FROM") == 0) {
-      result.push_back({Token::FROM, "FROM"});
-      offset += 4;
-
-    } else if (raw_sql.compare(offset, 5, "WHERE") == 0) {
-      result.push_back({Token::WHERE, "WHERE"});
-      offset += 5;
-
-    } else if (raw_sql[offset] == '=') {
-      result.push_back({Token::EQUAL, "="});
-      offset++;
-
-    } else if (raw_sql[offset] == ';') {
-      result.push_back({Token::SEMICOLON, ";"});
-      offset++;
-
-    } else if (std::isdigit(static_cast<unsigned char>(raw_sql[offset]))) {
-      result.push_back({Token::INTEGER_LITERAL, std::string(1, raw_sql[offset++])});
-
-    } else {
-      result.push_back({Token::IDENTIFIER, std::string(1, raw_sql[offset++])});
-    }
-  }
-
-  return result;
-}
-
-std::vector<SqlToken> parseSelectSQL(const std::string &raw_sql) {
-  std::vector<SqlToken> result;
-
-  size_t offset = 0;
-
-  while (offset < raw_sql.size()) {
-    if (std::isspace(static_cast<unsigned char>(raw_sql[offset]))) {
-      ++offset;
-      continue;
-    }
-
-    if (raw_sql[offset] == '*') {
-      result.push_back({Token::STAR, "*"});
-      offset++;
-
-    } else if (raw_sql.compare(offset, 6, "SELECT") == 0) {
-      result.push_back({Token::SELECT, "SELECT"});
-      offset += 6;
-
-    } else if (raw_sql.compare(offset, 4, "FROM") == 0) {
-      result.push_back({Token::FROM, "FROM"});
-      offset += 4;
-
-    } else if (raw_sql[offset] == ',') {
-      result.push_back({Token::COMMA, ","});
-      offset++;
-
-    } else if (raw_sql[offset] == ';') {
-      result.push_back({Token::SEMICOLON, ";"});
-      offset++;
-
-    } else {
-      result.push_back({Token::IDENTIFIER, std::string(1, raw_sql[offset++])});
-    }
-  }
-
-  return result;
-}
-
-std::vector<SqlToken> parseCreateTableSQL(const std::string &raw_sql) {
-  std::vector<SqlToken> result;
-  size_t offset = 0;
-
-  while (offset < raw_sql.size()) {
-    if (std::isspace(static_cast<unsigned char>(raw_sql[offset]))) {
-      ++offset;
-      continue;
-    }
-
-    if (raw_sql[offset] == '(') {
-      result.push_back({Token::LEFT_PAREN, "("});
-      ++offset;
-    } else if (raw_sql[offset] == ')') {
-      result.push_back({Token::RIGHT_PAREN, ")"});
-      ++offset;
-    } else if (raw_sql[offset] == ',') {
-      result.push_back({Token::COMMA, ","});
-      ++offset;
-    } else if (raw_sql[offset] == ';') {
-      result.push_back({Token::SEMICOLON, ";"});
-      ++offset;
-    } else {
-      size_t start = offset;
-
-      while (offset < raw_sql.size() && !std::isspace(static_cast<unsigned char>(raw_sql[offset])) &&
-             raw_sql[offset] != '(' && raw_sql[offset] != ')' && raw_sql[offset] != ',' &&
-             raw_sql[offset] != ';') {
+    if (std::isalpha(character) || character == '_') {
+      const size_t start = offset++;
+      while (offset < sql.size()) {
+        const unsigned char next = static_cast<unsigned char>(sql[offset]);
+        if (!std::isalnum(next) && next != '_') break;
         ++offset;
       }
 
-      std::string word = raw_sql.substr(start, offset - start);
-      if (word == "CREATE") {
-        result.push_back({Token::CREATE, word});
-      } else if (word == "TABLE") {
-        result.push_back({Token::TABLE, word});
-      } else if (word == "INT") {
-        result.push_back({Token::TYPE_INT, word});
-      } else if (word == "BIGINT") {
-        result.push_back({Token::TYPE_BIGINT, word});
-      } else if (word == "FLOAT") {
-        result.push_back({Token::TYPE_FLOAT, word});
-      } else if (word == "DOUBLE") {
-        result.push_back({Token::TYPE_DOUBLE, word});
-      } else if (word == "VARCHAR") {
-        result.push_back({Token::TYPE_VARCHAR, word});
-      } else if (word == "TEXT") {
-        result.push_back({Token::TYPE_TEXT, word});
-      } else if (word == "BOOLEAN") {
-        result.push_back({Token::TYPE_BOOLEAN, word});
-      } else if (word == "BLOB") {
-        result.push_back({Token::TYPE_BLOB, word});
-      } else if (word == "PRIMARY") {
-        result.push_back({Token::PRIMARY, word});
-      } else if (word == "KEY") {
-        result.push_back({Token::KEY, word});
-      } else if (word == "NOT") {
-        result.push_back({Token::NOT, word});
-      } else if (word == "NULL") {
-        result.push_back({Token::NULL_KEYWORD, word});
-      } else if (word == "UNIQUE") {
-        result.push_back({Token::UNIQUE, word});
-      } else if (word == "DEFAULT") {
-        result.push_back({Token::DEFAULT, word});
-      } else {
-        result.push_back({Token::IDENTIFIER, word});
+      const std::string word = sql.substr(start, offset - start);
+      tokens.push_back({keyword_token(word), word});
+      continue;
+    }
+
+    if (std::isdigit(character) ||
+        (sql[offset] == '-' && offset + 1 < sql.size() &&
+         std::isdigit(static_cast<unsigned char>(sql[offset + 1])))) {
+      const size_t start = offset++;
+      while (offset < sql.size() &&
+             std::isdigit(static_cast<unsigned char>(sql[offset]))) {
+        ++offset;
       }
-    }
-  }
-
-  return result;
-}
-
-std::vector<SqlToken> parseShowTablesSQL(const std::string &raw_sql) {
-  std::vector<SqlToken> result;
-  size_t offset = 0;
-
-  while (offset < raw_sql.size()) {
-    if (std::isspace(static_cast<unsigned char>(raw_sql[offset]))) {
-      ++offset;
+      tokens.push_back({Token::INTEGER_LITERAL, sql.substr(start, offset - start)});
       continue;
     }
 
-    if (raw_sql[offset] == ';') {
-      result.push_back({Token::SEMICOLON, ";"});
-      ++offset;
-      continue;
-    }
-
-    if (raw_sql.compare(offset, 4, "SHOW") == 0) {
-      result.push_back({Token::SHOW, "SHOW"});
-      offset += 4;
-
-    } else if (raw_sql.compare(offset, 6, "TABLES") == 0) {
-      result.push_back({Token::TABLE, "TABLES"});
-      offset += 6;
-
-    } else if (raw_sql.compare(offset, 5, "TABLE") == 0) {
-      result.push_back({Token::TABLE, "TABLE"});
-      offset += 5;
-
-    } else {
-      result.push_back({Token::IDENTIFIER, std::string(1, raw_sql[offset++])});
-    }
-  }
-
-  return result;
-}
-
-std::vector<SqlToken> parseDescribeTableSQL(const std::string &raw_sql) {
-  std::vector<SqlToken> result;
-  size_t offset = 0;
-
-  while (offset < raw_sql.size()) {
-    if (std::isspace(static_cast<unsigned char>(raw_sql[offset]))) {
-      ++offset;
-      continue;
-    }
-
-    if (raw_sql.compare(offset, 8, "DESCRIBE") == 0) {
-      result.push_back({Token::DESCRIBE, "DESCRIBE"});
-      offset += 8;
-
-    } else if (raw_sql.compare(offset, 5, "TABLE") == 0) {
-      result.push_back({Token::TABLE, "TABLE"});
-      offset += 5;
-
-    } else if (raw_sql[offset] == ';') {
-      result.push_back({Token::SEMICOLON, ";"});
-      ++offset;
-
-    } else {
+    if (sql[offset] == '\'' || sql[offset] == '"') {
+      const char quote = sql[offset++];
       const size_t start = offset;
-      while (offset < raw_sql.size() &&
-             !std::isspace(static_cast<unsigned char>(raw_sql[offset])) &&
-             raw_sql[offset] != ';') {
+      while (offset < sql.size() && sql[offset] != quote) {
         ++offset;
       }
-
-      result.push_back({Token::IDENTIFIER, raw_sql.substr(start, offset - start)});
+      tokens.push_back({Token::STRING_LITERAL, sql.substr(start, offset - start)});
+      if (offset < sql.size()) {
+        ++offset;
+      }
+      continue;
     }
-  }
 
-  return result;
-}
-
-std::vector<SqlToken> parser(const std::string &raw_sql) {
-  size_t offset = 0;
-  while (offset < raw_sql.size() && std::isspace(static_cast<unsigned char>(raw_sql[offset]))) {
+    Token token = Token::UNKNOWN;
+    switch (sql[offset]) {
+    case '*': token = Token::STAR; break;
+    case '(': token = Token::LEFT_PAREN; break;
+    case ')': token = Token::RIGHT_PAREN; break;
+    case ',': token = Token::COMMA; break;
+    case '=': token = Token::EQUAL; break;
+    case ';': token = Token::SEMICOLON; break;
+    case '.': token = Token::DOT; break;
+    default: break;
+    }
+    tokens.push_back({token, std::string(1, sql[offset])});
     ++offset;
   }
 
-  const std::string statement = raw_sql.substr(offset);
-
-  if (statement.compare(0, 4, "SHOW") == 0)
-    return parseShowTablesSQL(statement);
-
-  else if (statement.compare(0, 8, "DESCRIBE") == 0)
-    return parseDescribeTableSQL(statement);
-
-  else if (statement.compare(0, 6, "INSERT") == 0)
-    return parseInsertSQL(statement);
-
-  else if (statement.compare(0, 6, "SELECT") == 0)
-    return parseSelectSQL(statement);
-
-  else if (statement.compare(0, 6, "UPDATE") == 0)
-    return parseUpdateSQL(statement);
-
-  else if (statement.compare(0, 6, "DELETE") == 0)
-    return parseDeleteSQL(statement);
-
-  else if (statement.compare(0, 12, "CREATE TABLE") == 0)
-    return parseCreateTableSQL(statement);
-
-  return {};
+  return tokens;
 }
+
+} // namespace
+
+std::vector<SqlToken> parseInsertSQL(const std::string &raw_sql) { return tokenize(raw_sql); }
+std::vector<SqlToken> parseUpdateSQL(const std::string &raw_sql) { return tokenize(raw_sql); }
+std::vector<SqlToken> parseDeleteSQL(const std::string &raw_sql) { return tokenize(raw_sql); }
+std::vector<SqlToken> parseSelectSQL(const std::string &raw_sql) { return tokenize(raw_sql); }
+std::vector<SqlToken> parseCreateTableSQL(const std::string &raw_sql) { return tokenize(raw_sql); }
+std::vector<SqlToken> parseShowTablesSQL(const std::string &raw_sql) { return tokenize(raw_sql); }
+std::vector<SqlToken> parseDescribeTableSQL(const std::string &raw_sql) { return tokenize(raw_sql); }
+std::vector<SqlToken> parser(const std::string &raw_sql) { return tokenize(raw_sql); }

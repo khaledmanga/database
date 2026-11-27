@@ -1,6 +1,8 @@
 
 #include "operation.hpp"
 
+#include <algorithm>
+
 RecursiveInsert splitLeaf(u8 page_id, BPlusTree &bpt) {
   size_t mid = bpt.nkeys / 2;
 
@@ -92,6 +94,9 @@ RecursiveInsert insertRecursive(u8 page_id, const KV &kv) {
   u16 i = 0;
 
   if (static_cast<BNodeType>(bpt.type) == BNodeType::LEAF) {
+    /**
+     * Need to use Binary Search here to optimize O(n) -> O(logn) search
+     */
     while (i < bpt.nkeys && bpt.KVs[i].key < kv.key) {
       ++i;
     }
@@ -109,6 +114,9 @@ RecursiveInsert insertRecursive(u8 page_id, const KV &kv) {
     return splitLeaf(page_id, bpt);
   }
 
+  /**
+   * Need to use Binary Search here to optimize O(n) -> O(logn) search
+   */
   while (i < bpt.nkeys && !(kv.key < bpt.KVs[i].key)) {
     ++i;
   }
@@ -165,6 +173,32 @@ bool update(u8 page_id, const KV &kv) {
   return update(bpt.pointers[i], kv);
 }
 
+bool remove(u8 page_id, const std::vector<u8> &key) {
+  BPlusTree bpt = convertPageToBPlusTree(readPage(page_id));
+
+  if (static_cast<BNodeType>(bpt.type) == BNodeType::LEAF) {
+    auto it = std::lower_bound(bpt.KVs.begin(), bpt.KVs.end(), key,
+                               [](const KV &kv, const std::vector<u8> &value) {
+                                 return kv.key < value;
+                               });
+    if (it == bpt.KVs.end() || it->key != key) {
+      return false;
+    }
+
+    bpt.KVs.erase(it);
+    bpt.nkeys = static_cast<u16>(bpt.KVs.size());
+    update_offset(bpt);
+    writePage(page_id, convertBPlusTreeToPage(bpt));
+    return true;
+  }
+
+  u16 i = 0;
+  while (i < bpt.nkeys && !(key < bpt.KVs[i].key)) {
+    ++i;
+  }
+  return remove(bpt.pointers[i], key);
+}
+
 std::optional<KV> search(u8 page_id, const std::vector<u8> &key) {
   BPlusTree bpt = convertPageToBPlusTree(readPage(page_id));
 
@@ -187,4 +221,18 @@ std::optional<KV> search(u8 page_id, const std::vector<u8> &key) {
   }
 
   return search(bpt.pointers[i], key);
+}
+
+std::vector<KV> scan(u8 page_id) {
+  BPlusTree bpt = convertPageToBPlusTree(readPage(page_id));
+  if (static_cast<BNodeType>(bpt.type) == BNodeType::LEAF) {
+    return bpt.KVs;
+  }
+
+  std::vector<KV> rows;
+  for (u64 child_page_id : bpt.pointers) {
+    std::vector<KV> child_rows = scan(static_cast<u8>(child_page_id));
+    rows.insert(rows.end(), child_rows.begin(), child_rows.end());
+  }
+  return rows;
 }

@@ -18,7 +18,7 @@ Statement parseIntoInsertStatement(const std::vector<SqlToken> &tokens) {
     }
   }
 
-  offset += 2;
+  offset += 3;
 
   while (offset < tokens.size() && tokens[offset].token != Token::RIGHT_PAREN) {
     statement.values.push_back({tokens[offset].token, tokens[offset].value});
@@ -177,8 +177,10 @@ Statement parseIntoShowTablesStatement(const std::vector<SqlToken> &) {
 
 Statement parseIntoDescribeTableStatement(const std::vector<SqlToken> &tokens) {
   DescribeTableStatement statement;
-  if (tokens.size() > 2 && tokens[2].token == Token::IDENTIFIER) {
-    statement.table_name = tokens[2].value;
+  const size_t table_name_offset =
+      tokens.size() > 1 && tokens[1].token == Token::TABLE ? 2 : 1;
+  if (tokens.size() > table_name_offset && tokens[table_name_offset].token == Token::IDENTIFIER) {
+    statement.table_name = tokens[table_name_offset].value;
   }
   return statement;
 }
